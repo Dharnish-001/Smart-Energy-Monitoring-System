@@ -1,9 +1,12 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import health, energy, reports
+
+from app.api.v1.endpoints import admin, auth, billing, energy, health, reports
 
 api_router = APIRouter()
 
-# Register sub-routers
 api_router.include_router(health.router)
+api_router.include_router(auth.router)
 api_router.include_router(energy.router)
+api_router.include_router(billing.router)
+api_router.include_router(admin.router)
 api_router.include_router(reports.router)

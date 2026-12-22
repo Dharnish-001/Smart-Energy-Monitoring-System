@@ -1,39 +1,48 @@
 """
-Top-level entry point for the Smart Energy Monitoring System backend.
+Top-level entry point for the Smart Energy Monitoring and Billing System.
 
-Allows running either:
+Run with:
     uvicorn main:app --reload
-    uvicorn app.main:app --reload
     python main.py
 """
 
 import uvicorn
 from app.main import app
-from app.schemas.energy import (
+from app.api.deps import get_db
+from app.schemas import (
+    AdminResetPasswordRequest,
+    BillingGenerateRequest,
+    ChangePasswordRequest,
     EnergyData,
-    TotalData,
+    ForgotPasswordRequest,
+    HouseAssignmentUpdateRequest,
+    HouseUpdateRequest,
+    LoginRequest,
+    SystemSettingsUpdateRequest,
     TelemetrySyncHouseItem,
     TelemetrySyncPayload,
+    TotalData,
+    UserCreateRequest,
+    UserUpdateRequest,
 )
-from app.schemas.report import (
-    EmailReportPayload,
-    SeparateEmailsPayload,
-)
-from app.schemas.scheduler import (
-    SchedulerConfigModel,
-)
-from app.api.deps import get_db
 
 __all__ = [
     "app",
+    "get_db",
     "EnergyData",
     "TotalData",
     "TelemetrySyncHouseItem",
     "TelemetrySyncPayload",
-    "EmailReportPayload",
-    "SeparateEmailsPayload",
-    "SchedulerConfigModel",
-    "get_db",
+    "BillingGenerateRequest",
+    "LoginRequest",
+    "ChangePasswordRequest",
+    "ForgotPasswordRequest",
+    "UserCreateRequest",
+    "UserUpdateRequest",
+    "AdminResetPasswordRequest",
+    "HouseUpdateRequest",
+    "HouseAssignmentUpdateRequest",
+    "SystemSettingsUpdateRequest",
 ]
 
 if __name__ == "__main__":

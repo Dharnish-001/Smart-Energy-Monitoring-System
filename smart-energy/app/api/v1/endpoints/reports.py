@@ -1,6 +1,9 @@
 import sqlite3
-from fastapi import APIRouter, Depends, Query
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
 from app.api.deps import get_db
+from app.core.security import get_current_user, require_admin, verify_house_access
 from app.schemas.report import EmailReportPayload, SeparateEmailsPayload
 from app.schemas.scheduler import SchedulerConfigModel
 from app.services.report_service import ReportService
@@ -8,85 +11,68 @@ from app.services.report_service import ReportService
 router = APIRouter(prefix="/api/reports", tags=["Reports & Scheduling"])
 
 
-@router.post(
-    "/send-email",
-    summary="Dispatch Single Energy Statement Email",
-    description="Simulates sending a PDF/CSV energy statement to a designated recipient and logs the dispatch."
-)
+@router.post("/send-email", summary="Dispatch Single Energy Statement Email (RBAC Protected)")
 def send_report_email(
     payload: EmailReportPayload,
-    db: sqlite3.Connection = Depends(get_db)
+    user: dict = Depends(get_current_user),
+    db: sqlite3.Connection = Depends(get_db),
 ):
+    if payload.house_id is not None:
+        verify_house_access(db, user, payload.house_id)
+    elif user["role"] != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only administrators can dispatch combined system reports.",
+        )
     return ReportService.send_report_email(db, payload)
 
 
-@router.post(
-    "/send-separate-emails",
-    summary="Dispatch Separate House Statement Emails",
-    description="Batch sends individualized energy statement emails for all 3 houses."
-)
+@router.post("/send-separate-emails", summary="Admin: Dispatch Separate House Statement Emails")
 def send_separate_emails(
     batch: SeparateEmailsPayload,
-    db: sqlite3.Connection = Depends(get_db)
+    _admin: dict = Depends(require_admin),
+    db: sqlite3.Connection = Depends(get_db),
 ):
     return ReportService.send_separate_emails(db, batch)
 
 
-@router.get(
-    "/email-logs",
-    summary="Get Report Email Dispatch Logs",
-    description="Fetches recent email dispatch audit logs with delivery IDs and statuses."
-)
+@router.get("/email-logs", summary="Admin: Get Report Email Dispatch Logs")
 def email_logs(
-    limit: int = Query(default=50, ge=1, le=500, description="Max audit entries to retrieve"),
-    db: sqlite3.Connection = Depends(get_db)
+    limit: int = Query(default=50, ge=1, le=500),
+    _admin: dict = Depends(require_admin),
+    db: sqlite3.Connection = Depends(get_db),
 ):
     rows = ReportService.get_email_logs(db, limit)
-    return {
-        "count": len(rows),
-        "data": rows
-    }
+    return {"count": len(rows), "data": rows}
 
 
-@router.delete(
-    "/email-logs",
-    summary="Clear Report Email Audit Logs",
-    description="Deletes all historical email delivery records from the database."
-)
+@router.delete("/email-logs", summary="Admin: Clear Report Email Audit Logs")
 def clear_email_logs(
-    db: sqlite3.Connection = Depends(get_db)
+    _admin: dict = Depends(require_admin),
+    db: sqlite3.Connection = Depends(get_db),
 ):
     ReportService.clear_email_logs(db)
-    return {
-        "status": "success",
-        "message": "Email audit history cleared"
-    }
+    return {"status": "success", "message": "Email audit history cleared"}
 
 
-@router.get(
-    "/schedule",
-    summary="Get Automated Scheduler Configuration",
-    description="Retrieves the current periodic statement dispatch schedule."
-)
+@router.get("/schedule", summary="Admin: Get Automated Scheduler Configuration")
 def get_schedule(
-    db: sqlite3.Connection = Depends(get_db)
+    _admin: dict = Depends(require_admin),
+    db: sqlite3.Connection = Depends(get_db),
 ):
     return ReportService.get_scheduler_config(db)
 
 
-@router.post(
-    "/schedule",
-    summary="Update Automated Scheduler Configuration",
-    description="Persists updated scheduling preferences and delivery mode."
-)
+@router.post("/schedule", summary="Admin: Update Automated Scheduler Configuration")
 def update_schedule(
     config: SchedulerConfigModel,
-    db: sqlite3.Connection = Depends(get_db)
+    _admin: dict = Depends(require_admin),
+    db: sqlite3.Connection = Depends(get_db),
 ):
     config_data, now_iso = ReportService.update_scheduler_config(db, config)
     return {
         "status": "success",
         "message": "Scheduler configuration persisted in database",
         "config": config_data,
-        "updated_at": now_iso
+        "updated_at": now_iso,
     }

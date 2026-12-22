@@ -1,102 +1,73 @@
-# ⚡ Smart Energy Monitoring System - Full-Stack FastAPI Application
+# ⚡ VoltGuard IoT — Smart Multi-House Energy Monitoring & Billing System
 
-A single, unified **FastAPI** application combining the **VoltGuard IoT** real-time web dashboard and backend REST APIs into a single clean architecture.
-
----
-
-## 🏛️ Project Structure
-
-The entire application runs from a single folder (`smart-energy/`) without separate frontend and backend servers:
-
-```
-smart-energy/
-├── app/
-│   ├── __init__.py                 # Application package metadata
-│   ├── main.py                     # FastAPI app factory, CORS, static mounting & HTML serving
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── config.py               # Central settings, paths (DATABASE_PATH, STATIC_DIR)
-│   │   └── database.py             # SQLite connection management & table initialization
-│   ├── schemas/                    # Pydantic validation models (DTOs)
-│   │   ├── __init__.py
-│   │   ├── energy.py               # EnergyData, TotalData, TelemetrySyncPayload
-│   │   ├── report.py               # EmailReportPayload, SeparateEmailsPayload
-│   │   └── scheduler.py            # SchedulerConfigModel
-│   ├── services/                   # Business and data access layer (CRUD & queries)
-│   │   ├── __init__.py
-│   │   ├── energy_service.py       # Telemetry ingestion, metrics queries, dashboard, history
-│   │   └── report_service.py       # Statement dispatch simulation, audit logs, scheduler
-│   └── api/                        # API route layer
-│       ├── __init__.py
-│       ├── deps.py                 # Dependency injection (get_db connection generator)
-│       └── v1/
-│           ├── __init__.py
-│           ├── api_router.py       # Master router aggregating sub-routers
-│           └── endpoints/
-│               ├── __init__.py
-│               ├── health.py       # /api, /api/health
-│               ├── energy.py       # /api/energy, /api/total, /api/dashboard, /api/history, /api/telemetry
-│               └── reports.py      # /api/reports/send-email, send-separate-emails, email-logs, schedule
-├── static/                         # Frontend Web Dashboard Assets
-│   ├── index.html                  # VoltGuard IoT Single-Page Application (HTML)
-│   ├── style.css                   # Custom responsive CSS design system
-│   └── script.js                   # Interactive dashboard engine & dynamic telemetry charts
-├── energy.db                       # SQLite database for persistent time-series & audit logs
-├── main.py                         # Top-level entrypoint supporting `uvicorn main:app --reload`
-├── requirements.txt                # Python dependencies (fastapi, uvicorn, pydantic)
-└── README.md                       # Application documentation
-```
+A full-stack **FastAPI + SQLite + Responsive Web Dashboard** for monitoring electricity consumption across three houses using **ESP32-WROOM-32** and **PZEM-004T** energy meters, featuring strict **Role-Based Access Control (RBAC)** across **Admin**, **House Owner**, and **Rental Person (Tenant)** roles.
 
 ---
 
-## 🚀 Quickstart: Running the Application
+## 🔐 Demonstration Accounts
 
-### 1. Install Dependencies
+> **Important:** These accounts are provided strictly for testing and academic demonstration. Change all default passwords before deploying to a live network.
+
+| Role | Username | Email | Password | Permitted Houses |
+|---|---|---|---|---|
+| **Admin** | `admin` | `admin@voltguard.local` | `Admin123` | House 1, House 2, House 3 (Full System) |
+| **House Owner** | `owner` | `owner@voltguard.local` | `Owner123` | House 1 & House 2 only |
+| **Rental Person 1** | `tenant1` | `tenant1@voltguard.local` | `Tenant123` | House 1 only |
+| **Rental Person 2** | `tenant2` | `tenant2@voltguard.local` | `Tenant123` | House 2 only |
+| **Rental Person 3** | `tenant3` | `tenant3@voltguard.local` | `Tenant123` | House 3 only |
+
+---
+
+## 🚀 Quickstart
 
 ```bash
 cd smart-energy
 pip install -r requirements.txt
-```
-
-### 2. Launch the Server
-
-Run Uvicorn with auto-reload:
-
-```bash
 uvicorn main:app --reload
 ```
 
-Or run directly with Python:
+- **Web Dashboard / Login**: [http://localhost:8000](http://localhost:8000)
+- **Interactive API Docs (Swagger)**: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-```bash
-python main.py
-```
-
-### 3. Open in Browser
-
-- **Web Dashboard**: Open [http://localhost:8000](http://localhost:8000)
-- **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **ReDoc Interactive Docs**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
+*(If port `8000` is occupied by another local service, pass `--port 8001`.)*
 
 ---
 
-## 🔌 API Endpoints Catalog
+## 🗄️ Database Entities (`energy.db`)
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/` | Serves the VoltGuard IoT web dashboard (`index.html`) |
-| `GET` | `/api/health` | Health check & SQLite database connectivity |
-| `GET` | `/api/dashboard` | Live telemetry for all 3 houses + total system metrics |
-| `POST` | `/api/energy/{house_id}` | Ingest real-time PZEM-004T telemetry for a house (1, 2, or 3) |
-| `POST` | `/api/total` | Ingest aggregate facility telemetry |
-| `GET` | `/api/energy/{house_id}/latest` | Fetch the latest metrics recorded for a house |
-| `GET` | `/api/history/{house_id}` | Fetch historical telemetry readings |
-| `GET` | `/api/total/latest` | Fetch latest aggregated facility total |
-| `GET` | `/api/records` | Fetch all historical energy rows |
-| `POST` | `/api/telemetry/sync` | Batch synchronize telemetry for all 3 houses + total |
-| `POST` | `/api/reports/send-email` | Dispatch statement email (individual/combined) |
-| `POST` | `/api/reports/send-separate-emails` | Dispatch separate statement emails for all 3 houses |
-| `GET` | `/api/reports/email-logs` | Retrieve email dispatch audit logs |
-| `DELETE` | `/api/reports/email-logs` | Clear email dispatch audit logs |
-| `GET` | `/api/reports/schedule` | Retrieve automated report schedule configuration |
-| `POST` | `/api/reports/schedule` | Save updated scheduler configuration |
+- `users`: `id`, `username`, `name`, `email`, `password_hash` (PBKDF2-HMAC-SHA256), `role` (`admin` / `owner` / `tenant`), `is_active`, `is_demo`, `must_change_password`, `token_version`
+- `houses`: `id`, `house_name`, `house_number`, `description`, `assigned_owner_id`, `device_id`, `high_power_threshold_w`
+- `house_assignments`: `user_id`, `house_id`, `access_permission`
+- `energy_readings`: `id`, `house_id`, `voltage`, `current`, `power`, `energy`, `frequency`, `pf`, `cost`, `source` (`sample` / `esp32`), `timestamp`
+- `billing`: `id`, `house_id`, `energy_consumed`, `tariff`, `total_amount`, `billing_period`, `is_estimated`, `status`
+- `system_settings` & `password_reset_requests`
+
+---
+
+## 📡 ESP32 + PZEM-004T Integration
+
+Sample telemetry is pre-seeded and clearly labeled `source = "sample"` so demonstration data is never presented as physical meter hardware. When ready to connect physical ESP32 hardware over Wi-Fi, send readings with the configured `X-API-Key` header (default `voltguard-esp32-key`, configurable in **Admin → Settings**):
+
+```http
+POST /api/energy/1
+Content-Type: application/json
+X-API-Key: voltguard-esp32-key
+
+{
+  "voltage": 231.4,
+  "current": 4.25,
+  "power": 942.5,
+  "energy": 189.420,
+  "frequency": 50.0,
+  "pf": 0.96
+}
+```
+
+---
+
+## 🧪 Automated RBAC & API Tests
+
+```bash
+cd smart-energy
+python -m unittest tests/test_rbac_and_api.py -v
+```
